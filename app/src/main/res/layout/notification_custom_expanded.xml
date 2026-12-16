@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="12dp">
+    <TextView android:id="@+id/custom_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="16sp" android:textStyle="bold" android:maxLines="3" android:ellipsize="end"
+        android:accessibilityLiveRegion="polite" />
+    <TextView android:id="@+id/custom_body" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:textSize="14sp" />
+    <ImageView android:id="@+id/custom_image" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:adjustViewBounds="true" android:maxHeight="180dp"
+        android:scaleType="centerInside" android:visibility="gone" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView android:id="@+id/custom_action_1" android:layout_width="wrap_content" android:layout_height="48dp"
+            android:gravity="center" android:paddingHorizontal="12dp" android:textSize="14sp" android:visibility="gone" />
+        <TextView android:id="@+id/custom_action_2" android:layout_width="wrap_content" android:layout_height="48dp"
+            android:gravity="center" android:paddingHorizontal="12dp" android:textSize="14sp" android:visibility="gone" />
+        <TextView android:id="@+id/custom_action_3" android:layout_width="wrap_content" android:layout_height="48dp"
+            android:gravity="center" android:paddingHorizontal="12dp" android:textSize="14sp" android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>
