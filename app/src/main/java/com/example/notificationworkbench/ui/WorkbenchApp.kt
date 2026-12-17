@@ -446,7 +446,7 @@ private fun ComposerPage(
             onDraft(draft.copy(appearance = draft.appearance.copy(smallIcon = it)))
         }
         validationErrors["smallIcon"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("Every notification uses the app's built-in 192 × 192 person avatar as its large icon. Android System UI controls where that icon appears; standard templates commonly place it on the right, while MessagingStyle uses the sender's Person icon.", style = MaterialTheme.typography.bodySmall)
+        Text("The accent color fills the background of the default person avatar. Standard notifications use one notification-level large icon, which Android usually places on the right. Choose MessagingStyle to attach the avatar to each sender's Person entry; Android then renders the conversation using its messaging template.", style = MaterialTheme.typography.bodySmall)
         TextInput("Accent color", draft.appearance.accentColor, { onDraft(draft.copy(appearance = draft.appearance.copy(accentColor = it))) }, error = validationErrors["accentColor"], help = "#RRGGBB or #AARRGGBB; the system may ignore or constrain colorization.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (color != null) Box(Modifier.size(28.dp).background(Color(color)))
@@ -478,7 +478,7 @@ private fun ComposerPage(
                 TextInput("Local user / self name", draft.selfName, { onDraft(draft.copy(selfName = it)) }, error = validationErrors["selfName"])
                 ToggleRow("Group conversation", draft.isGroupConversation) { onDraft(draft.copy(isGroupConversation = it)) }
                 TextInput("Messages: sender|timestampMillis|text (one per line)", draft.messages, { onDraft(draft.copy(messages = it)) }, multiline = true, error = validationErrors["messages"])
-                Text("Names are local Person metadata for this app's notification. They do not verify a sender identity.", style = MaterialTheme.typography.bodySmall)
+                Text("Each sender gets an Android Person entry with the accent-backed default avatar. The standard notification-level large icon is omitted in this style. Android controls whether and where sender avatars appear; this app does not read contact photos.", style = MaterialTheme.typography.bodySmall)
             }
             NotificationStyle.CUSTOM -> {
                 TextInput("Collapsed title", draft.custom.collapsedTitle, { onDraft(draft.copy(custom = draft.custom.copy(collapsedTitle = it))) }, error = validationErrors["custom"])

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
@@ -136,11 +137,11 @@ object NotificationPoster {
         }
         val deletePending = PendingIntent.getBroadcast(context, (identity + ":delete").hashCode(), deleteIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val personBitmap = defaultPersonIcon(context)
+        val accentColor = DraftValidator.parseColor(a.accentColor) ?: 0xFFFFC934.toInt()
+        val personBitmap = personAvatar(context, accentColor)
         val personIcon = IconCompat.createWithBitmap(personBitmap)
         val builder = NotificationCompat.Builder(context, d.channel.id)
             .setSmallIcon(icon)
-            .setLargeIcon(personBitmap)
             .setContentTitle(d.title)
             .setContentText(d.body)
             .setSubText(d.subtext.takeIf { it.isNotBlank() })
@@ -160,6 +161,7 @@ object NotificationPoster {
             .setDeleteIntent(deletePending)
             .setBadgeIconType(a.badgeIconType)
             .setAllowSystemGeneratedContextualActions(a.allowSystemGeneratedActions)
+        if (d.style != NotificationStyle.MESSAGING) builder.setLargeIcon(personBitmap)
         category(a.category)?.let(builder::setCategory)
         if (a.timeoutMillis.isNotBlank()) builder.setTimeoutAfter(a.timeoutMillis.toLong())
         if (a.chronometer) {
@@ -178,8 +180,9 @@ object NotificationPoster {
         }
         if (a.publicTitle.isNotBlank() || a.publicBody.isNotBlank()) {
             val publicBuilder = NotificationCompat.Builder(context, d.channel.id)
-                .setSmallIcon(icon).setLargeIcon(personBitmap)
+                .setSmallIcon(icon)
                 .setContentTitle(a.publicTitle).setContentText(a.publicBody)
+            if (d.style != NotificationStyle.MESSAGING) publicBuilder.setLargeIcon(personBitmap)
             category(a.category)?.let(publicBuilder::setCategory)
             builder.setPublicVersion(publicBuilder.build())
         }
@@ -203,9 +206,12 @@ object NotificationPoster {
                 val style = NotificationCompat.MessagingStyle(self)
                     .setConversationTitle(d.conversationTitle.takeIf(String::isNotBlank))
                     .setGroupConversation(d.isGroupConversation)
+                val people = mutableMapOf<String, Person>()
                 d.messages.lines().filter(String::isNotBlank).forEach { row ->
                     val parts = row.split('|', limit = 3)
-                    val sender = Person.Builder().setName(parts[0]).setKey("workbench:${parts[0]}").setIcon(personIcon).build()
+                    val sender = people.getOrPut(parts[0]) {
+                        Person.Builder().setName(parts[0]).setKey("workbench:${parts[0]}").setIcon(personIcon).build()
+                    }
                     val time = parts[1].toLongOrNull() ?: System.currentTimeMillis()
                     style.addMessage(parts[2], time, sender)
                 }
@@ -296,13 +302,16 @@ object NotificationPoster {
         }
     }
 
-    private fun defaultPersonIcon(context: Context): Bitmap {
+    private fun personAvatar(context: Context, accentColor: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor }
+        canvas.drawCircle(96f, 96f, 96f, background)
         val drawable = ContextCompat.getDrawable(context, R.drawable.ic_person_avatar)
             ?: throw IllegalStateException("The default person icon is unavailable.")
-        return Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also { bitmap ->
-            drawable.setBounds(0, 0, bitmap.width, bitmap.height)
-            drawable.draw(Canvas(bitmap))
-        }
+        drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+        drawable.draw(canvas)
+        return bitmap
     }
 
     private fun category(value: String): String? = when (value.lowercase()) {
