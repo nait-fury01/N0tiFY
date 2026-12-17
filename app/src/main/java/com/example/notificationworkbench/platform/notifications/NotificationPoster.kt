@@ -70,7 +70,6 @@ object NotificationPoster {
                 permissionState = permissionState(context))
             val warnings = buildList {
                 if (!channel.createdByThisCall) add("This channel already exists. Android kept its effective settings; edited channel fields do not change it.")
-                if (channel.userLockedFields != 0) add("Some channel fields are user-controlled (locked field mask ${channel.userLockedFields}).")
                 if (draft.appearance.priority != 0 && Build.VERSION.SDK_INT >= 26) add("Priority is mainly for Android 7.1 and earlier; this device uses channel importance.")
                 if (draft.appearance.colorized) add("Colorization is restricted and may be ignored for an ordinary notification.")
                 if (draft.style == NotificationStyle.CUSTOM && Build.VERSION.SDK_INT >= 31) add("Android 12+ decorates and constrains custom RemoteViews; System UI controls the surrounding template.")

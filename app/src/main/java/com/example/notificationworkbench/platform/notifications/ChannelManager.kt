@@ -28,7 +28,6 @@ data class ChannelState(
     val badge: Boolean,
     val visibility: Int,
     val allowBubbles: Boolean,
-    val userLockedFields: Int,
     val createdByThisCall: Boolean,
 ) {
     fun summary(): String = buildString {
@@ -37,7 +36,6 @@ data class ChannelState(
         append(if (blocked) "blocked" else "enabled")
         append(" · sound=$sound · vibration=$vibration $vibrationPattern · lights=$lights #${Integer.toHexString(lightColor)}")
         append(" · badge=$badge · lock visibility=$visibility · bubbles=$allowBubbles")
-        if (userLockedFields != 0) append(" · user-locked fields=$userLockedFields")
         if (createdByThisCall) append(" · created from draft") else append(" · existing system settings kept")
     }
 }
@@ -101,7 +99,6 @@ object ChannelManager {
         vibrationPattern = vibrationPattern?.contentToString().orEmpty(), lights = shouldShowLights(), lightColor = lightColor,
         badge = canShowBadge(), visibility = lockscreenVisibility,
         allowBubbles = Build.VERSION.SDK_INT >= 29 && canBubble(),
-        userLockedFields = if (Build.VERSION.SDK_INT >= 28) userLockedFields else 0,
         createdByThisCall = created,
     )
 }

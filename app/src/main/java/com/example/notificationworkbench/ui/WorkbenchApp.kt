@@ -93,7 +93,12 @@ private data class PostedRecord(val tag: String, val id: Int, val channelId: Str
 fun WorkbenchApp(activity: MainActivity) {
     val context = LocalContext.current
     val repository = remember { PresetRepository(context) }
-    val draftSaver = remember { Saver<NotificationDraft, String>(save = DraftJson::encode, restore = DraftJson::decode) }
+    val draftSaver = remember {
+        Saver<NotificationDraft, String>(
+            save = { draft -> DraftJson.encode(draft) },
+            restore = { json -> DraftJson.decode(json) },
+        )
+    }
     var draft by rememberSaveable(stateSaver = draftSaver) { mutableStateOf(NotificationDraft()) }
     var page by remember { mutableStateOf(Page.COMPOSE) }
     var presets by remember { mutableStateOf(emptyList<Preset>()) }
@@ -637,7 +642,7 @@ private fun ChannelsPage(
         ToggleRow("Allow bubbles (channel hint only)", channel.allowBubbles) { onDraft(draft.copy(channel = channel.copy(allowBubbles = it))) }
         Text("A working bubble still needs valid conversation metadata, a published shortcut, and user/system approval. This editor does not create a shortcut.", style = MaterialTheme.typography.bodySmall)
         if (effective != null) {
-            Divider()
+            HorizontalDivider()
             Text("Effective Android channel", fontWeight = FontWeight.Bold)
             Text(effective.summary(), style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -663,7 +668,7 @@ private fun ChannelsPage(
             }
         }
     }
-    InfoCard("Channel ownership", "Android Settings and the user's choices take precedence. The workbench reads effective channel values and never silently deletes or rewrites an existing channel.")
+    InfoCard("Channel ownership", "Android Settings and the user's choices take precedence. The workbench reads effective channel values and never silently deletes or rewrites an existing channel. Android does not expose the user-locked field mask to ordinary apps.")
 }
 
 @Composable
