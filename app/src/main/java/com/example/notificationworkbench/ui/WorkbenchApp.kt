@@ -154,7 +154,7 @@ fun WorkbenchApp(activity: MainActivity) {
             draft = when (imageTarget) {
                 "picture" -> draft.copy(pictureUri = value)
                 "custom" -> draft.copy(custom = draft.custom.copy(imageUri = value))
-                else -> draft.copy(largeIconUri = value)
+                else -> draft
             }
             status = permissionNote ?: "Image URI selected for ${imageTarget} image."
         }
@@ -227,6 +227,38 @@ fun WorkbenchApp(activity: MainActivity) {
             }
         }
     }
+    fun loadComposition(name: String) {
+        val preset = presets.firstOrNull { it.name == name }
+        if (preset == null) {
+            status = "Choose a saved composition to load."
+            return
+        }
+        draft = preset.draft
+        presetName = preset.name
+        selectedPreset = preset.name
+        status = "Loaded '${preset.name}'. Edit it in Compose, then post when ready."
+    }
+    fun saveComposition() {
+        val name = presetName.trim()
+        if (name.isBlank()) {
+            status = "Enter a name for this composition."
+            return
+        }
+        if (!validation.isValid) {
+            status = "Fix the composer validation errors before saving this composition."
+            page = Page.COMPOSE
+            return
+        }
+        try {
+            repository.save(name, draft)
+            presets = repository.all()
+            presetName = name
+            selectedPreset = name
+            status = "Saved '$name' on this device. Saving under an existing name updates that composition."
+        } catch (e: Exception) {
+            status = "Composition save failed: ${e.message ?: e.javaClass.simpleName}"
+        }
+    }
     fun exportCurrent() {
         exportPayload = repository.exportOne(Preset(presetName.ifBlank { "Notification draft" }, draft))
         exportPicker.launch("notification-workbench-${draft.id}.json")
@@ -261,7 +293,7 @@ fun WorkbenchApp(activity: MainActivity) {
     Scaffold(
         topBar = {
             Column(Modifier.fillMaxWidth().statusBarsPadding().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Text("Notification Workbench", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Messages", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Native Android notification laboratory · API ${Build.VERSION.SDK_INT}+", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Page.entries.forEach { item ->
@@ -300,20 +332,15 @@ fun WorkbenchApp(activity: MainActivity) {
                 Page.COMPOSE -> ComposerPage(
                     draft = draft, onDraft = { draft = it }, validationErrors = validation.errors,
                     showAdvanced = showAdvanced, onAdvanced = { showAdvanced = it },
+                    presets = presets, presetName = presetName, selectedPreset = selectedPreset,
+                    onPresetName = { presetName = it }, onLoadPreset = ::loadComposition,
+                    onSavePreset = ::saveComposition,
                     onPickImage = { target -> imageTarget = target; imagePicker.launch(arrayOf("image/*")) },
                 )
                 Page.PRESETS -> PresetsPage(
                     presets = presets, name = presetName, selected = selectedPreset,
                     onName = { presetName = it }, onSelect = { preset -> draft = preset.draft; presetName = preset.name; selectedPreset = preset.name; status = "Loaded '${preset.name}'." },
-                    onSave = {
-                        try {
-                            if (!validation.isValid) status = "Fix composer validation errors before saving this preset."
-                            else {
-                                repository.save(presetName, draft); presets = repository.all(); selectedPreset = presetName.trim()
-                                status = "Saved '${presetName.trim()}' on this device."
-                            }
-                        } catch (e: Exception) { status = "Preset save failed: ${e.message ?: e.javaClass.simpleName}" }
-                    },
+                    onSave = ::saveComposition,
                     onUpdate = {
                         try {
                             val chosen = presets.firstOrNull { it.name == selectedPreset }
@@ -375,10 +402,27 @@ private fun ComposerPage(
     validationErrors: Map<String, String>,
     showAdvanced: Boolean,
     onAdvanced: (Boolean) -> Unit,
+    presets: List<Preset>,
+    presetName: String,
+    selectedPreset: String,
+    onPresetName: (String) -> Unit,
+    onLoadPreset: (String) -> Unit,
+    onSavePreset: () -> Unit,
     onPickImage: (String) -> Unit,
 ) {
     val color = DraftValidator.parseColor(draft.appearance.accentColor)
     if (validationErrors.isNotEmpty()) InfoCard("Check these fields", validationErrors.entries.joinToString("\n") { "${it.key}: ${it.value}" })
+
+    SectionCard("Reusable compositions") {
+        Text("Save a named copy of this notification setup, including its ID. Loading fills the composer and does not post.", style = MaterialTheme.typography.bodySmall)
+        if (presets.isEmpty()) {
+            Text("No saved compositions yet. Give this one a name and save it below.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            ChoiceField("Load saved composition", selectedPreset.ifBlank { "Choose a composition" }, presets.map { it.name }, onLoadPreset)
+        }
+        TextInput("Composition name", presetName, onPresetName, help = "Saving with an existing name updates that saved composition.")
+        Button(onClick = onSavePreset, modifier = Modifier.fillMaxWidth()) { Text("Save composition") }
+    }
 
     SectionCard("Notification identity and channel") {
         TextInput("Notification ID", draft.id, { onDraft(draft.copy(id = it)) }, error = validationErrors["id"], keyboard = KeyboardType.Number)
@@ -402,9 +446,7 @@ private fun ComposerPage(
             onDraft(draft.copy(appearance = draft.appearance.copy(smallIcon = it)))
         }
         validationErrors["smallIcon"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("A small icon is always selected from this app's own notification resources. Image URIs are only used for large or style images.", style = MaterialTheme.typography.bodySmall)
-        TextInput("Large icon URI", draft.largeIconUri, { onDraft(draft.copy(largeIconUri = it)) }, singleLine = true)
-        OutlinedButton(onClick = { onPickImage("large") }) { Text("Choose large icon image") }
+        Text("Every notification uses the app's built-in 192 × 192 person avatar as its large icon. Android System UI controls where that icon appears; standard templates commonly place it on the right, while MessagingStyle uses the sender's Person icon.", style = MaterialTheme.typography.bodySmall)
         TextInput("Accent color", draft.appearance.accentColor, { onDraft(draft.copy(appearance = draft.appearance.copy(accentColor = it))) }, error = validationErrors["accentColor"], help = "#RRGGBB or #AARRGGBB; the system may ignore or constrain colorization.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (color != null) Box(Modifier.size(28.dp).background(Color(color)))
@@ -533,7 +575,7 @@ private fun ComposerPage(
         Text("Approximation only · Android System UI and OEMs choose the final header, truncation, placement, and expanded layout.", style = MaterialTheme.typography.bodySmall)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
-                Text("Notification Workbench · ${draft.channel.id}", style = MaterialTheme.typography.labelMedium)
+                Text("Messages · ${draft.channel.id}", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(draft.title.ifBlank { "Notification title" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(draft.body.ifBlank { "Notification body preview" }, style = MaterialTheme.typography.bodyMedium)

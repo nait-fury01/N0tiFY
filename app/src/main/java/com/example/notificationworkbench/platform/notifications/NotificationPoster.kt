@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
@@ -135,8 +136,11 @@ object NotificationPoster {
         }
         val deletePending = PendingIntent.getBroadcast(context, (identity + ":delete").hashCode(), deleteIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val personBitmap = defaultPersonIcon(context)
+        val personIcon = IconCompat.createWithBitmap(personBitmap)
         val builder = NotificationCompat.Builder(context, d.channel.id)
             .setSmallIcon(icon)
+            .setLargeIcon(personBitmap)
             .setContentTitle(d.title)
             .setContentText(d.body)
             .setSubText(d.subtext.takeIf { it.isNotBlank() })
@@ -174,12 +178,11 @@ object NotificationPoster {
         }
         if (a.publicTitle.isNotBlank() || a.publicBody.isNotBlank()) {
             val publicBuilder = NotificationCompat.Builder(context, d.channel.id)
-                .setSmallIcon(icon).setContentTitle(a.publicTitle).setContentText(a.publicBody)
+                .setSmallIcon(icon).setLargeIcon(personBitmap)
+                .setContentTitle(a.publicTitle).setContentText(a.publicBody)
             category(a.category)?.let(publicBuilder::setCategory)
             builder.setPublicVersion(publicBuilder.build())
         }
-        val largeIcon = loadBitmap(context, d.largeIconUri, "large icon")
-        largeIcon?.let(builder::setLargeIcon)
         when (d.style) {
             NotificationStyle.DEFAULT -> if (d.summary.isNotBlank()) builder.setContentInfo(d.summary)
             NotificationStyle.BIG_TEXT -> builder.setStyle(NotificationCompat.BigTextStyle()
@@ -192,17 +195,17 @@ object NotificationPoster {
                     ?: throw IOException("The selected BigPictureStyle URI could not be decoded.")
                 val style = NotificationCompat.BigPictureStyle().bigPicture(picture)
                     .setBigContentTitle(d.title).setSummaryText(d.summary.takeIf(String::isNotBlank))
-                if (largeIcon != null) style.bigLargeIcon(largeIcon)
+                style.bigLargeIcon(personBitmap)
                 builder.setStyle(style)
             }
             NotificationStyle.MESSAGING -> {
-                val self = Person.Builder().setName(d.selfName).setKey("workbench:self").build()
+                val self = Person.Builder().setName(d.selfName).setKey("workbench:self").setIcon(personIcon).build()
                 val style = NotificationCompat.MessagingStyle(self)
                     .setConversationTitle(d.conversationTitle.takeIf(String::isNotBlank))
                     .setGroupConversation(d.isGroupConversation)
                 d.messages.lines().filter(String::isNotBlank).forEach { row ->
                     val parts = row.split('|', limit = 3)
-                    val sender = Person.Builder().setName(parts[0]).setKey("workbench:${parts[0]}").build()
+                    val sender = Person.Builder().setName(parts[0]).setKey("workbench:${parts[0]}").setIcon(personIcon).build()
                     val time = parts[1].toLongOrNull() ?: System.currentTimeMillis()
                     style.addMessage(parts[2], time, sender)
                 }
@@ -290,6 +293,15 @@ object NotificationPoster {
             } ?: throw IOException("Cannot reopen $label URI $uri.")
         } catch (e: SecurityException) {
             throw IOException("Access to $label URI has expired. Pick the image again.", e)
+        }
+    }
+
+    private fun defaultPersonIcon(context: Context): Bitmap {
+        val drawable = ContextCompat.getDrawable(context, R.drawable.ic_person_avatar)
+            ?: throw IllegalStateException("The default person icon is unavailable.")
+        return Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also { bitmap ->
+            drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+            drawable.draw(Canvas(bitmap))
         }
     }
 

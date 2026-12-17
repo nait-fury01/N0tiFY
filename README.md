@@ -27,11 +27,11 @@ Those scripts run from the checked out tooling repository in Colab with `ANDROID
 ## Features
 
 - Compose standard, BigTextStyle, InboxStyle, BigPictureStyle, MessagingStyle, and decorated collapsed/expanded RemoteViews notifications.
-- Edit notification ID/tag, title/body/subtext/summary, category, app-owned small icon, selected large images, timestamp, visibility, public version, priority, progress, grouping, badge, timeout, and display hints.
+- Edit notification ID/tag, title/body/subtext/summary, category, app-owned small icon, accent color, timestamp, visibility, public version, priority, progress, grouping, badge, timeout, and display hints. Notifications use a built-in person avatar as their large icon.
 - Create and inspect channel groups and channels; configure initial channel importance, sound, vibration, lights, badge, lock-screen visibility, and bubble allowance; open Android Settings or explicitly reset a channel after confirmation.
 - Add up to three local demo or inline-reply actions with distinct PendingIntent identities. Only reply PendingIntents are mutable.
 - Update by reusing `(tag, ID)`, cancel one notification, or cancel all notifications from this app.
-- Save, update, duplicate, delete, import, and export versioned JSON presets. Includes synthetic sample definitions.
+- Save and load named notification compositions directly from Compose, then edit and post them. The Presets page also supports update, duplicate, delete, import, and export of versioned JSON definitions.
 - Show a rough editor preview, permission/capability information, effective channel readback, post result, warnings, and session-only posted identities.
 
 ## Native Android limits

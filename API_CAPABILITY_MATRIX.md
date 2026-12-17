@@ -15,7 +15,8 @@ Minimum runtime is API 26. “Hint” means Android may ignore or reinterpret th
 | Channel bubble allowance | `setAllowBubbles` | 29 | Hint only; needs conversation/shortcut/user approval; this app does not publish shortcuts. |
 | Title/body/subtext/summary/category | `NotificationCompat.Builder` fields | 26 | System controls final presentation and truncation. |
 | Small icon | App-owned vector resources via `setSmallIcon` | 26 | Required; arbitrary image URIs are never used as small icons. |
-| Large icon / BigPicture image | Selected document URI decoded to `Bitmap` | 26 | URI must remain accessible and image decodable. |
+| Large icon | Built-in person vector rendered to a 192 × 192 `Bitmap` | 26 | Android System UI controls placement; standard templates commonly put it on the right. |
+| BigPicture image | Selected document URI decoded to `Bitmap` | 26 | URI must remain accessible and image decodable. |
 | BigTextStyle / InboxStyle | `NotificationCompat.BigTextStyle` / `InboxStyle` | 26 | System controls collapsed/expanded rendering. |
 | MessagingStyle | `NotificationCompat.MessagingStyle` + `Person` metadata | 26 | Names are local metadata and do not verify a sender. |
 | Decorated custom content | `RemoteViews` + `DecoratedCustomViewStyle` | 26 | API 31+ System UI decorates/constrains content and owns the shell. |

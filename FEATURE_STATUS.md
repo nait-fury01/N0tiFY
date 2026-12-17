@@ -3,11 +3,11 @@
 ## Implemented in source
 
 - Compose and post standard, BigTextStyle, InboxStyle, BigPictureStyle, MessagingStyle, and decorated collapsed/expanded RemoteViews notifications.
-- Draft identity/tag, notification content, app-owned small icons, image-picker large/style images, category, color, timestamp, visibility/public version, flags, grouping, timeout, progress, badge, and contextual-action hint.
+- Draft identity/tag, notification content, app-owned small icons, a built-in person large icon, image-picker style images, category, color, timestamp, visibility/public version, flags, grouping, timeout, progress, badge, and contextual-action hint.
 - Channel/group creation, initial channel settings, effective channel readback, channel settings deep links, and confirmed destructive reset.
 - Up to three app-owned actions, including inline reply; explicit private receivers; per-notification/action PendingIntent identities; update by `(tag, ID)`; cancel one/all.
 - API 33+ permission request and app/channel enablement checks.
-- Local versioned presets, synthetic examples, save/update/duplicate/delete, import/export one or all, and validation errors.
+- Local versioned presets, quick named save/load in Compose, synthetic examples, update/duplicate/delete, import/export one or all, and validation errors.
 - Editor approximation, posted diagnostics, session-only post list, and capability/limitation explanations.
 
 ## Partially implemented or awaiting verification

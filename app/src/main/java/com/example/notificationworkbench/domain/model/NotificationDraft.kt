@@ -8,7 +8,7 @@ enum class NotificationVisibility(val platformValue: Int) { PUBLIC(1), PRIVATE(0
 data class ChannelDraft(
     val id: String = "workbench.default",
     val name: String = "Workbench notifications",
-    val description: String = "Notifications posted manually by Notification Workbench.",
+    val description: String = "Notifications posted manually by Messages.",
     val groupId: String = "",
     val groupName: String = "Workbench",
     val importance: Int = 3,
@@ -26,7 +26,7 @@ data class ChannelDraft(
 data class AppearanceDraft(
     val category: String = "message",
     val smallIcon: String = "ic_notification",
-    val accentColor: String = "#FF3D8D7A",
+    val accentColor: String = "#FCC934",
     val showWhen: Boolean = true,
     val timestamp: String = "",
     val number: String = "",
@@ -83,7 +83,6 @@ data class NotificationDraft(
     val body: String = "",
     val subtext: String = "",
     val summary: String = "",
-    val largeIconUri: String = "",
     val style: NotificationStyle = NotificationStyle.DEFAULT,
     val inboxLines: String = "First line\nSecond line\nThird line",
     val bigText: String = "",

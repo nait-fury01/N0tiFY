@@ -20,7 +20,7 @@ object DraftJson {
     fun toObject(d: NotificationDraft): JSONObject = JSONObject()
         .put("schemaVersion", CURRENT_VERSION)
         .put("id", d.id).put("tag", d.tag).put("title", d.title).put("body", d.body)
-        .put("subtext", d.subtext).put("summary", d.summary).put("largeIconUri", d.largeIconUri)
+        .put("subtext", d.subtext).put("summary", d.summary)
         .put("style", d.style.name).put("inboxLines", d.inboxLines).put("bigText", d.bigText)
         .put("pictureUri", d.pictureUri).put("conversationTitle", d.conversationTitle)
         .put("selfName", d.selfName).put("isGroupConversation", d.isGroupConversation)
@@ -44,7 +44,7 @@ object DraftJson {
         return NotificationDraft(
             id = root.optString("id", "1001"), tag = root.optString("tag"), title = root.optString("title"),
             body = root.optString("body"), subtext = root.optString("subtext"), summary = root.optString("summary"),
-            largeIconUri = root.optString("largeIconUri"), style = enumValue(root.optString("style"), NotificationStyle.DEFAULT, "style"),
+            style = enumValue(root.optString("style"), NotificationStyle.DEFAULT, "style"),
             inboxLines = root.optString("inboxLines", ""), bigText = root.optString("bigText", ""),
             pictureUri = root.optString("pictureUri"), conversationTitle = root.optString("conversationTitle"),
             selfName = root.optString("selfName", "Me"), isGroupConversation = root.optBoolean("isGroupConversation"),
@@ -92,7 +92,7 @@ object DraftJson {
 
     private fun appearanceFromJson(o: JSONObject) = AppearanceDraft(
         category = o.optString("category", "message"), smallIcon = o.optString("smallIcon", "ic_notification"),
-        accentColor = o.optString("accentColor", "#FF3D8D7A"), showWhen = o.optBoolean("showWhen", true),
+        accentColor = o.optString("accentColor", "#FCC934"), showWhen = o.optBoolean("showWhen", true),
         timestamp = o.optString("timestamp"), number = o.optString("number"), priority = o.optInt("priority"),
         visibility = enumValue(o.optString("visibility"), NotificationVisibility.PRIVATE, "appearance.visibility"),
         publicTitle = o.optString("publicTitle"), publicBody = o.optString("publicBody"),
