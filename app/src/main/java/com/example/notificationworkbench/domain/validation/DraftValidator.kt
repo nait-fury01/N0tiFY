@@ -4,6 +4,7 @@ import android.net.Uri
 import com.example.notificationworkbench.domain.model.ActionKind
 import com.example.notificationworkbench.domain.model.ChannelSound
 import com.example.notificationworkbench.domain.model.NotificationDraft
+import com.example.notificationworkbench.domain.model.SELF_SENDER_ID
 
 data class ValidationResult(val errors: Map<String, String>) {
     val isValid: Boolean get() = errors.isEmpty()
@@ -57,12 +58,31 @@ object DraftValidator {
             com.example.notificationworkbench.domain.model.NotificationStyle.BIG_PICTURE -> if (d.pictureUri.isBlank()) errors["pictureUri"] = "Choose an image for BigPictureStyle."
             com.example.notificationworkbench.domain.model.NotificationStyle.MESSAGING -> {
                 if (d.selfName.isBlank()) errors["selfName"] = "Enter the local user's display name."
-                val rows = d.messages.lines().filter { it.isNotBlank() }
-                if (rows.isEmpty()) errors["messages"] = "Add at least one sender|timestamp|message row."
-                rows.forEachIndexed { index, row ->
-                    val parts = row.split('|', limit = 3)
-                    if (parts.size < 3 || parts[0].isBlank() || parts[2].isBlank()) errors["messages"] = "Row ${index + 1} must be sender|timestampMillis|message."
-                    else if (parts[1].isNotBlank() && parts[1].toLongOrNull() == null) errors["messages"] = "Row ${index + 1} timestamp must be milliseconds or blank."
+                if (d.selfAvatarUri.isNotBlank() && Uri.parse(d.selfAvatarUri).scheme != "content") {
+                    errors["selfAvatarUri"] = "Choose the local user's avatar with the image picker (content:// URI)."
+                }
+                val participantIds = d.participants.map { it.id }
+                if (participantIds.size != participantIds.toSet().size) errors["participants"] = "Each conversation participant needs a unique ID."
+                d.participants.forEachIndexed { index, participant ->
+                    if (participant.id.isBlank() || participant.id == SELF_SENDER_ID) errors["participants.$index.id"] = "Use a unique participant ID other than the local sender ID."
+                    if (participant.name.isBlank()) errors["participants.$index.name"] = "Enter a display name for this participant."
+                    if (participant.avatarUri.isNotBlank() && Uri.parse(participant.avatarUri).scheme != "content") {
+                        errors["participants.$index.avatarUri"] = "Choose a participant avatar with the image picker (content:// URI)."
+                    }
+                }
+                if (d.messages.isEmpty()) errors["messages"] = "Add at least one conversation message."
+                if (d.messages.size > 25) errors["messages"] = "MessagingStyle supports up to 25 retained messages per notification."
+                val messageIds = d.messages.map { it.id }
+                if (messageIds.size != messageIds.toSet().size) errors["messages"] = "Each conversation message needs a unique ID."
+                d.messages.forEachIndexed { index, message ->
+                    if (message.id.isBlank()) errors["messages.$index.id"] = "Each message needs a stable ID."
+                    if (message.senderId != SELF_SENDER_ID && message.senderId !in participantIds) {
+                        errors["messages.$index.senderId"] = "Choose a participant that exists in this conversation."
+                    }
+                    if (message.text.isBlank()) errors["messages.$index.text"] = "Message ${index + 1} needs text."
+                    if (message.timestampMillis.isNotBlank() && message.timestampMillis.toLongOrNull() == null) {
+                        errors["messages.$index.timestampMillis"] = "Message ${index + 1} timestamp must be milliseconds or blank."
+                    }
                 }
             }
             com.example.notificationworkbench.domain.model.NotificationStyle.CUSTOM -> if (d.custom.collapsedTitle.isBlank() && d.custom.collapsedBody.isBlank()) errors["custom"] = "Provide text for the collapsed custom view."

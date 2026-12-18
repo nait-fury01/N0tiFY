@@ -4,6 +4,7 @@
 
 - Compose and post standard, BigTextStyle, InboxStyle, BigPictureStyle, MessagingStyle, and decorated collapsed/expanded RemoteViews notifications.
 - Draft identity/tag, notification content, app-owned small icons, a built-in person large icon, image-picker style images, category, color, timestamp, visibility/public version, flags, grouping, timeout, progress, badge, and contextual-action hint.
+- MessagingStyle uses structured participants and messages, with optional avatars for each participant and the local sender; legacy version 1 message strings migrate on load.
 - Channel/group creation, initial channel settings, effective channel readback, channel settings deep links, and confirmed destructive reset.
 - Up to three app-owned actions, including inline reply; explicit private receivers; per-notification/action PendingIntent identities; update by `(tag, ID)`; cancel one/all.
 - API 33+ permission request and app/channel enablement checks.

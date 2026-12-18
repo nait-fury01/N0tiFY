@@ -18,7 +18,7 @@ Minimum runtime is API 26. “Hint” means Android may ignore or reinterpret th
 | Large icon | Built-in person vector rendered to a 192 × 192 `Bitmap` | 26 | Android System UI controls placement; standard templates commonly put it on the right. |
 | BigPicture image | Selected document URI decoded to `Bitmap` | 26 | URI must remain accessible and image decodable. |
 | BigTextStyle / InboxStyle | `NotificationCompat.BigTextStyle` / `InboxStyle` | 26 | System controls collapsed/expanded rendering. |
-| MessagingStyle | `NotificationCompat.MessagingStyle` + `Person` metadata | 26 | Names are local metadata and do not verify a sender. |
+| MessagingStyle | `NotificationCompat.MessagingStyle` + structured participant/message drafts and per-sender `Person` icons | 26 | Android controls avatar rendering. Sender names are local metadata and do not verify identity. |
 | Decorated custom content | `RemoteViews` + `DecoratedCustomViewStyle` | 26 | API 31+ System UI decorates/constrains content and owns the shell. |
 | Accent color/colorized | `setColor`, `setColorized` | 26 | Colorization is restricted or ignored for many notifications. |
 | Timestamp/showWhen/number | `setWhen`, `setShowWhen`, `setNumber` | 26 | System UI may alter display. |

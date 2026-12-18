@@ -5,15 +5,18 @@ import com.example.notificationworkbench.domain.model.ActionKind
 import com.example.notificationworkbench.domain.model.AppearanceDraft
 import com.example.notificationworkbench.domain.model.ChannelDraft
 import com.example.notificationworkbench.domain.model.ChannelSound
+import com.example.notificationworkbench.domain.model.ConversationMessageDraft
+import com.example.notificationworkbench.domain.model.ConversationParticipantDraft
 import com.example.notificationworkbench.domain.model.CustomLayoutDraft
 import com.example.notificationworkbench.domain.model.NotificationDraft
 import com.example.notificationworkbench.domain.model.NotificationStyle
 import com.example.notificationworkbench.domain.model.NotificationVisibility
+import com.example.notificationworkbench.domain.model.SELF_SENDER_ID
 import org.json.JSONArray
 import org.json.JSONObject
 
 object DraftJson {
-    const val CURRENT_VERSION = 1
+    const val CURRENT_VERSION = 2
 
     fun encode(draft: NotificationDraft): String = toObject(draft).toString(2)
 
@@ -23,8 +26,11 @@ object DraftJson {
         .put("subtext", d.subtext).put("summary", d.summary)
         .put("style", d.style.name).put("inboxLines", d.inboxLines).put("bigText", d.bigText)
         .put("pictureUri", d.pictureUri).put("conversationTitle", d.conversationTitle)
-        .put("selfName", d.selfName).put("isGroupConversation", d.isGroupConversation)
-        .put("messages", d.messages).put("channel", channelToJson(d.channel))
+        .put("selfName", d.selfName).put("selfAvatarUri", d.selfAvatarUri)
+        .put("isGroupConversation", d.isGroupConversation)
+        .put("participants", JSONArray().also { array -> d.participants.forEach { array.put(participantToJson(it)) } })
+        .put("messages", JSONArray().also { array -> d.messages.forEach { array.put(messageToJson(it)) } })
+        .put("channel", channelToJson(d.channel))
         .put("appearance", appearanceToJson(d.appearance))
         .put("actions", JSONArray().also { array -> d.actions.forEach { array.put(actionToJson(it)) } })
         .put("custom", JSONObject().put("collapsedTitle", d.custom.collapsedTitle)
@@ -35,20 +41,23 @@ object DraftJson {
         val root = JSONObject(text)
         require(root.has("schemaVersion")) { "schemaVersion: required field is missing." }
         val version = root.optInt("schemaVersion", -1)
-        require(version in 1..CURRENT_VERSION) { "Unsupported preset schemaVersion $version (supported: 1)." }
+        require(version in 1..CURRENT_VERSION) { "Unsupported preset schemaVersion $version (supported: 1..$CURRENT_VERSION)." }
         require(root.has("id")) { "id: required field is missing." }
         require(root.has("channel") && root.optJSONObject("channel") != null) { "channel: expected an object." }
         require(root.has("appearance") && root.optJSONObject("appearance") != null) { "appearance: expected an object." }
         val channelObject = root.getJSONObject("channel")
         require(channelObject.has("id") && channelObject.has("name")) { "channel.id/name: required field is missing." }
+        val selfName = root.optString("selfName", "Me")
+        val (participants, messages) = readConversation(root.opt("participants"), root.opt("messages"), selfName)
         return NotificationDraft(
             id = root.optString("id", "1001"), tag = root.optString("tag"), title = root.optString("title"),
             body = root.optString("body"), subtext = root.optString("subtext"), summary = root.optString("summary"),
             style = enumValue(root.optString("style"), NotificationStyle.DEFAULT, "style"),
             inboxLines = root.optString("inboxLines", ""), bigText = root.optString("bigText", ""),
             pictureUri = root.optString("pictureUri"), conversationTitle = root.optString("conversationTitle"),
-            selfName = root.optString("selfName", "Me"), isGroupConversation = root.optBoolean("isGroupConversation"),
-            messages = root.optString("messages", ""),
+            selfName = selfName, selfAvatarUri = root.optString("selfAvatarUri"),
+            isGroupConversation = root.optBoolean("isGroupConversation"),
+            participants = participants, messages = messages,
             channel = root.optJSONObject("channel")?.let(::channelFromJson) ?: ChannelDraft(),
             appearance = root.optJSONObject("appearance")?.let(::appearanceFromJson) ?: AppearanceDraft(),
             actions = root.optJSONArray("actions").toActionList(),
@@ -57,6 +66,69 @@ object DraftJson {
                 expandedTitle = c.optString("expandedTitle"), expandedBody = c.optString("expandedBody"),
                 imageUri = c.optString("imageUri")) } ?: CustomLayoutDraft(),
         )
+    }
+
+    private fun participantToJson(participant: ConversationParticipantDraft) = JSONObject()
+        .put("id", participant.id).put("name", participant.name).put("avatarUri", participant.avatarUri)
+
+    private fun messageToJson(message: ConversationMessageDraft) = JSONObject()
+        .put("id", message.id).put("senderId", message.senderId)
+        .put("timestampMillis", message.timestampMillis).put("text", message.text)
+
+    private fun readConversation(
+        participantsValue: Any?,
+        messagesValue: Any?,
+        selfName: String,
+    ): Pair<List<ConversationParticipantDraft>, List<ConversationMessageDraft>> {
+        val participants = (participantsValue as? JSONArray)?.toParticipantList().orEmpty()
+        return when (messagesValue) {
+            is JSONArray -> participants to messagesValue.toMessageList()
+            is String -> migrateLegacyMessages(messagesValue, selfName)
+            else -> participants to emptyList()
+        }
+    }
+
+    private fun JSONArray.toParticipantList(): List<ConversationParticipantDraft> =
+        (0 until length()).mapNotNull { index ->
+            optJSONObject(index)?.let { participant ->
+                ConversationParticipantDraft(
+                    id = participant.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                    name = participant.optString("name"),
+                    avatarUri = participant.optString("avatarUri"),
+                )
+            }
+        }
+
+    private fun JSONArray.toMessageList(): List<ConversationMessageDraft> =
+        (0 until length()).mapNotNull { index ->
+            optJSONObject(index)?.let { message ->
+                ConversationMessageDraft(
+                    id = message.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                    senderId = message.optString("senderId", SELF_SENDER_ID),
+                    timestampMillis = message.optString("timestampMillis"),
+                    text = message.optString("text"),
+                )
+            }
+        }
+
+    private fun migrateLegacyMessages(
+        legacy: String,
+        selfName: String,
+    ): Pair<List<ConversationParticipantDraft>, List<ConversationMessageDraft>> {
+        val participantsByName = linkedMapOf<String, ConversationParticipantDraft>()
+        val messages = legacy.lineSequence().filter(String::isNotBlank).map { row ->
+            val fields = row.split('|', limit = 3)
+            val senderName = fields.getOrNull(0).orEmpty()
+            val senderId = if (senderName.equals(selfName, ignoreCase = true)) SELF_SENDER_ID else {
+                participantsByName.getOrPut(senderName) { ConversationParticipantDraft(name = senderName) }.id
+            }
+            ConversationMessageDraft(
+                senderId = senderId,
+                timestampMillis = fields.getOrNull(1).orEmpty(),
+                text = fields.getOrNull(2).orEmpty(),
+            )
+        }.toList()
+        return participantsByName.values.toList() to messages
     }
 
     private fun channelToJson(c: ChannelDraft) = JSONObject()

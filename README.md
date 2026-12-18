@@ -31,7 +31,7 @@ Those scripts run from the checked out tooling repository in Colab with `ANDROID
 - Create and inspect channel groups and channels; configure initial channel importance, sound, vibration, lights, badge, lock-screen visibility, and bubble allowance; open Android Settings or explicitly reset a channel after confirmation.
 - Add up to three local demo or inline-reply actions with distinct PendingIntent identities. Only reply PendingIntents are mutable.
 - Update by reusing `(tag, ID)`, cancel one notification, or cancel all notifications from this app.
-- Save and load named notification compositions directly from Compose, then edit and post them. The Presets page also supports update, duplicate, delete, import, and export of versioned JSON definitions.
+- Save and load named notification compositions directly from Compose, then edit and post them. MessagingStyle compositions store structured participants/messages and optional avatars for each participant and the local sender. The Presets page also supports update, duplicate, delete, import, and export of versioned JSON definitions.
 - Show a rough editor preview, permission/capability information, effective channel readback, post result, warnings, and session-only posted identities.
 
 ## Native Android limits

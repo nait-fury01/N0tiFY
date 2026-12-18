@@ -5,6 +5,21 @@ enum class ChannelSound { DEFAULT, SILENT, CUSTOM }
 enum class ActionKind { DEMO, REPLY }
 enum class NotificationVisibility(val platformValue: Int) { PUBLIC(1), PRIVATE(0), SECRET(-1) }
 
+const val SELF_SENDER_ID = "workbench:self"
+
+data class ConversationParticipantDraft(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val name: String = "",
+    val avatarUri: String = "",
+)
+
+data class ConversationMessageDraft(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val senderId: String = SELF_SENDER_ID,
+    val timestampMillis: String = "",
+    val text: String = "",
+)
+
 data class ChannelDraft(
     val id: String = "workbench.default",
     val name: String = "Workbench notifications",
@@ -89,8 +104,15 @@ data class NotificationDraft(
     val pictureUri: String = "",
     val conversationTitle: String = "",
     val selfName: String = "Me",
+    val selfAvatarUri: String = "",
     val isGroupConversation: Boolean = false,
-    val messages: String = "Alex|1700000000000|Hello from the workbench\nMe|1700000060000|This is a local test conversation",
+    val participants: List<ConversationParticipantDraft> = listOf(
+        ConversationParticipantDraft(id = "sample:alex", name = "Alex"),
+    ),
+    val messages: List<ConversationMessageDraft> = listOf(
+        ConversationMessageDraft(id = "sample:message-1", senderId = "sample:alex", timestampMillis = "1700000000000", text = "Hello from the workbench"),
+        ConversationMessageDraft(id = "sample:message-2", senderId = SELF_SENDER_ID, timestampMillis = "1700000060000", text = "This is a local test conversation"),
+    ),
     val channel: ChannelDraft = ChannelDraft(),
     val appearance: AppearanceDraft = AppearanceDraft(),
     val actions: List<ActionDraft> = emptyList(),

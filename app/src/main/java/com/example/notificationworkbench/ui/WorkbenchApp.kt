@@ -71,10 +71,13 @@ import com.example.notificationworkbench.data.presets.PresetRepository
 import com.example.notificationworkbench.domain.model.ActionDraft
 import com.example.notificationworkbench.domain.model.ActionKind
 import com.example.notificationworkbench.domain.model.ChannelSound
+import com.example.notificationworkbench.domain.model.ConversationMessageDraft
+import com.example.notificationworkbench.domain.model.ConversationParticipantDraft
 import com.example.notificationworkbench.domain.model.CustomLayoutDraft
 import com.example.notificationworkbench.domain.model.NotificationDraft
 import com.example.notificationworkbench.domain.model.NotificationStyle
 import com.example.notificationworkbench.domain.model.NotificationVisibility
+import com.example.notificationworkbench.domain.model.SELF_SENDER_ID
 import com.example.notificationworkbench.domain.validation.DraftValidator
 import com.example.notificationworkbench.platform.notifications.ChannelManager
 import com.example.notificationworkbench.platform.notifications.ChannelState
@@ -112,7 +115,7 @@ fun WorkbenchApp(activity: MainActivity) {
     var lastAction by remember { mutableStateOf("") }
     var lastDelete by remember { mutableStateOf("") }
     var resetChannelId by remember { mutableStateOf<String?>(null) }
-    var imageTarget by remember { mutableStateOf("large") }
+    var imageTarget by remember { mutableStateOf("picture") }
     var exportPayload by remember { mutableStateOf("") }
     var showAdvanced by remember { mutableStateOf(false) }
     var isPosting by remember { mutableStateOf(false) }
@@ -154,7 +157,13 @@ fun WorkbenchApp(activity: MainActivity) {
             draft = when (imageTarget) {
                 "picture" -> draft.copy(pictureUri = value)
                 "custom" -> draft.copy(custom = draft.custom.copy(imageUri = value))
-                else -> draft
+                "self" -> draft.copy(selfAvatarUri = value)
+                else -> if (imageTarget.startsWith("participant:")) {
+                    val participantId = imageTarget.removePrefix("participant:")
+                    draft.copy(participants = draft.participants.map { participant ->
+                        if (participant.id == participantId) participant.copy(avatarUri = value) else participant
+                    })
+                } else draft
             }
             status = permissionNote ?: "Image URI selected for ${imageTarget} image."
         }
@@ -410,7 +419,25 @@ private fun ComposerPage(
     onSavePreset: () -> Unit,
     onPickImage: (String) -> Unit,
 ) {
+    var participantToRemove by remember { mutableStateOf<ConversationParticipantDraft?>(null) }
     val color = DraftValidator.parseColor(draft.appearance.accentColor)
+    participantToRemove?.let { participant ->
+        AlertDialog(
+            onDismissRequest = { participantToRemove = null },
+            title = { Text("Remove conversation participant?") },
+            text = { Text("Remove ${participant.name} and their messages from this composition?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDraft(draft.copy(
+                        participants = draft.participants.filterNot { it.id == participant.id },
+                        messages = draft.messages.filterNot { it.senderId == participant.id },
+                    ))
+                    participantToRemove = null
+                }) { Text("Remove") }
+            },
+            dismissButton = { TextButton(onClick = { participantToRemove = null }) { Text("Keep") } },
+        )
+    }
     if (validationErrors.isNotEmpty()) InfoCard("Check these fields", validationErrors.entries.joinToString("\n") { "${it.key}: ${it.value}" })
 
     SectionCard("Reusable compositions") {
@@ -446,7 +473,7 @@ private fun ComposerPage(
             onDraft(draft.copy(appearance = draft.appearance.copy(smallIcon = it)))
         }
         validationErrors["smallIcon"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("The accent color fills the background of the default person avatar. Standard notifications use one notification-level large icon, which Android usually places on the right. Choose MessagingStyle to attach the avatar to each sender's Person entry; Android then renders the conversation using its messaging template.", style = MaterialTheme.typography.bodySmall)
+        Text("The accent color fills the square default person avatar used by standard styles. Android usually places that notification-level large icon on the right. MessagingStyle attaches the avatar to each sender's Person entry; Android controls how those conversation avatars are shaped and placed.", style = MaterialTheme.typography.bodySmall)
         TextInput("Accent color", draft.appearance.accentColor, { onDraft(draft.copy(appearance = draft.appearance.copy(accentColor = it))) }, error = validationErrors["accentColor"], help = "#RRGGBB or #AARRGGBB; the system may ignore or constrain colorization.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (color != null) Box(Modifier.size(28.dp).background(Color(color)))
@@ -476,9 +503,98 @@ private fun ComposerPage(
             NotificationStyle.MESSAGING -> {
                 TextInput("Conversation title", draft.conversationTitle, { onDraft(draft.copy(conversationTitle = it)) })
                 TextInput("Local user / self name", draft.selfName, { onDraft(draft.copy(selfName = it)) }, error = validationErrors["selfName"])
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { onPickImage("self") }) {
+                        Text(if (draft.selfAvatarUri.isBlank()) "Choose your avatar" else "Change your avatar")
+                    }
+                    if (draft.selfAvatarUri.isNotBlank()) {
+                        TextButton(onClick = { onDraft(draft.copy(selfAvatarUri = "")) }) { Text("Use default") }
+                    }
+                }
+                validationErrors["selfAvatarUri"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 ToggleRow("Group conversation", draft.isGroupConversation) { onDraft(draft.copy(isGroupConversation = it)) }
-                TextInput("Messages: sender|timestampMillis|text (one per line)", draft.messages, { onDraft(draft.copy(messages = it)) }, multiline = true, error = validationErrors["messages"])
-                Text("Each sender gets an Android Person entry with the accent-backed default avatar. The standard notification-level large icon is omitted in this style. Android controls whether and where sender avatars appear; this app does not read contact photos.", style = MaterialTheme.typography.bodySmall)
+                Text("Participants", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Each participant has a stable identity and optional avatar. Messages refer to participants by ID, so repeated messages keep the same sender icon.", style = MaterialTheme.typography.bodySmall)
+                draft.participants.forEachIndexed { index, participant ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Participant ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                            TextInput(
+                                "Display name", participant.name,
+                                { value -> onDraft(draft.copy(participants = draft.participants.mapIndexed { i, current -> if (i == index) current.copy(name = value) else current })) },
+                                error = validationErrors["participants.$index.name"],
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(onClick = { onPickImage("participant:${participant.id}") }) {
+                                    Text(if (participant.avatarUri.isBlank()) "Choose avatar" else "Change avatar")
+                                }
+                                if (participant.avatarUri.isNotBlank()) {
+                                    TextButton(onClick = {
+                                        onDraft(draft.copy(participants = draft.participants.map { current ->
+                                            if (current.id == participant.id) current.copy(avatarUri = "") else current
+                                        }))
+                                    }) { Text("Use default") }
+                                }
+                            }
+                            validationErrors["participants.$index.avatarUri"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            TextButton(onClick = { participantToRemove = participant }) { Text("Remove participant and their messages") }
+                        }
+                    }
+                }
+                Button(onClick = {
+                    onDraft(draft.copy(participants = draft.participants + ConversationParticipantDraft(name = "New sender")))
+                }) { Text("Add participant") }
+
+                Text("Messages", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                draft.messages.forEachIndexed { index, message ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Message ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                                TextButton(onClick = {
+                                    onDraft(draft.copy(messages = draft.messages.filterNot { it.id == message.id }))
+                                }) { Text("Remove") }
+                            }
+                            ConversationSenderField(
+                                selectedId = message.senderId,
+                                selfName = draft.selfName,
+                                participants = draft.participants,
+                                onSelect = { senderId ->
+                                    onDraft(draft.copy(messages = draft.messages.map { current ->
+                                        if (current.id == message.id) current.copy(senderId = senderId) else current
+                                    }))
+                                },
+                            )
+                            validationErrors["messages.$index.senderId"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            TextInput(
+                                "Timestamp in milliseconds (optional)", message.timestampMillis,
+                                { value -> onDraft(draft.copy(messages = draft.messages.map { current ->
+                                    if (current.id == message.id) current.copy(timestampMillis = value) else current
+                                })) },
+                                error = validationErrors["messages.$index.timestampMillis"], keyboard = KeyboardType.Number,
+                            )
+                            TextInput(
+                                "Message text", message.text,
+                                { value -> onDraft(draft.copy(messages = draft.messages.map { current ->
+                                    if (current.id == message.id) current.copy(text = value) else current
+                                })) },
+                                error = validationErrors["messages.$index.text"], multiline = true,
+                            )
+                        }
+                    }
+                }
+                validationErrors["messages"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(
+                    enabled = draft.messages.size < 25,
+                    onClick = {
+                        val senderId = draft.participants.firstOrNull()?.id ?: SELF_SENDER_ID
+                        onDraft(draft.copy(messages = draft.messages + ConversationMessageDraft(
+                            senderId = senderId,
+                            timestampMillis = System.currentTimeMillis().toString(),
+                        )))
+                    },
+                ) { Text(if (draft.messages.size < 25) "Add message" else "Maximum 25 messages") }
+                Text("MessagingStyle gives Android one Person per participant and uses the participant avatar for their messages. The system may still limit how many messages and how much text it displays.", style = MaterialTheme.typography.bodySmall)
             }
             NotificationStyle.CUSTOM -> {
                 TextInput("Collapsed title", draft.custom.collapsedTitle, { onDraft(draft.copy(custom = draft.custom.copy(collapsedTitle = it))) }, error = validationErrors["custom"])
@@ -583,7 +699,11 @@ private fun ComposerPage(
                 val expansion = when (draft.style) {
                     NotificationStyle.BIG_TEXT -> draft.bigText
                     NotificationStyle.INBOX -> draft.inboxLines
-                    NotificationStyle.MESSAGING -> draft.messages
+                    NotificationStyle.MESSAGING -> draft.messages.joinToString("\n") { message ->
+                        val sender = if (message.senderId == SELF_SENDER_ID) draft.selfName
+                            else draft.participants.firstOrNull { it.id == message.senderId }?.name.orEmpty()
+                        "$sender: ${message.text}"
+                    }
                     NotificationStyle.CUSTOM -> draft.custom.expandedBody
                     NotificationStyle.BIG_PICTURE -> "Big picture image: ${if (draft.pictureUri.isBlank()) "not selected" else "selected URI"}"
                     NotificationStyle.DEFAULT -> ""
@@ -644,7 +764,7 @@ private fun PresetsPage(
             }
         }
     }
-    InfoCard("JSON behavior", "Schema version 1 stores primitive draft values and URI strings, never Android framework objects. Unknown fields are ignored by this version. Unsupported future schema versions are rejected with an explanation.")
+    InfoCard("JSON behavior", "Schema version 2 stores structured participants/messages and avatar URIs, never Android framework objects. Version 1 sender|timestamp|text rows migrate when loaded. Unknown fields are ignored; unsupported future schema versions are rejected.")
 }
 
 @Composable
@@ -816,6 +936,40 @@ private fun ChoiceField(label: String, value: String, options: List<String>, onS
             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(value) }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { expanded = false; onSelect(option) }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConversationSenderField(
+    selectedId: String,
+    selfName: String,
+    participants: List<ConversationParticipantDraft>,
+    onSelect: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedName = if (selectedId == SELF_SENDER_ID) {
+        "$selfName (you)"
+    } else {
+        participants.firstOrNull { it.id == selectedId }?.name?.ifBlank { "Unnamed participant" }
+            ?: "Choose a participant"
+    }
+    Column {
+        Text("Sender", style = MaterialTheme.typography.labelLarge)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selectedName) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(
+                    text = { Text("$selfName (you)") },
+                    onClick = { expanded = false; onSelect(SELF_SENDER_ID) },
+                )
+                participants.forEachIndexed { index, participant ->
+                    DropdownMenuItem(
+                        text = { Text(participant.name.ifBlank { "Unnamed participant ${index + 1}" }) },
+                        onClick = { expanded = false; onSelect(participant.id) },
+                    )
+                }
             }
         }
     }

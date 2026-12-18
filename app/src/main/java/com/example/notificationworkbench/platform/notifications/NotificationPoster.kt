@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
@@ -21,8 +22,10 @@ import com.example.notificationworkbench.MainActivity
 import com.example.notificationworkbench.R
 import com.example.notificationworkbench.domain.model.ActionDraft
 import com.example.notificationworkbench.domain.model.ActionKind
+import com.example.notificationworkbench.domain.model.ConversationParticipantDraft
 import com.example.notificationworkbench.domain.model.NotificationDraft
 import com.example.notificationworkbench.domain.model.NotificationStyle
+import com.example.notificationworkbench.domain.model.SELF_SENDER_ID
 import com.example.notificationworkbench.domain.validation.DraftValidator
 import com.example.notificationworkbench.receiver.NotificationActionReceiver
 import com.example.notificationworkbench.receiver.NotificationDeleteReceiver
@@ -139,7 +142,6 @@ object NotificationPoster {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val accentColor = DraftValidator.parseColor(a.accentColor) ?: 0xFFFFC934.toInt()
         val personBitmap = personAvatar(context, accentColor)
-        val personIcon = IconCompat.createWithBitmap(personBitmap)
         val builder = NotificationCompat.Builder(context, d.channel.id)
             .setSmallIcon(icon)
             .setContentTitle(d.title)
@@ -202,18 +204,19 @@ object NotificationPoster {
                 builder.setStyle(style)
             }
             NotificationStyle.MESSAGING -> {
-                val self = Person.Builder().setName(d.selfName).setKey("workbench:self").setIcon(personIcon).build()
+                val selfIcon = IconCompat.createWithBitmap(personAvatar(context, accentColor, d.selfAvatarUri))
+                val self = Person.Builder().setName(d.selfName).setKey(SELF_SENDER_ID).setIcon(selfIcon).build()
+                val people = d.participants.associate { participant ->
+                    participant.id to participantPerson(context, participant, accentColor)
+                }
                 val style = NotificationCompat.MessagingStyle(self)
                     .setConversationTitle(d.conversationTitle.takeIf(String::isNotBlank))
                     .setGroupConversation(d.isGroupConversation)
-                val people = mutableMapOf<String, Person>()
-                d.messages.lines().filter(String::isNotBlank).forEach { row ->
-                    val parts = row.split('|', limit = 3)
-                    val sender = people.getOrPut(parts[0]) {
-                        Person.Builder().setName(parts[0]).setKey("workbench:${parts[0]}").setIcon(personIcon).build()
-                    }
-                    val time = parts[1].toLongOrNull() ?: System.currentTimeMillis()
-                    style.addMessage(parts[2], time, sender)
+                d.messages.forEach { message ->
+                    val sender = if (message.senderId == SELF_SENDER_ID) self else people[message.senderId]
+                        ?: throw IOException("Message sender '${message.senderId}' is missing from this conversation.")
+                    val time = message.timestampMillis.toLongOrNull() ?: System.currentTimeMillis()
+                    style.addMessage(message.text, time, sender)
                 }
                 builder.setStyle(style)
             }
@@ -302,15 +305,38 @@ object NotificationPoster {
         }
     }
 
-    private fun personAvatar(context: Context, accentColor: Int): Bitmap {
+    private fun participantPerson(
+        context: Context,
+        participant: ConversationParticipantDraft,
+        accentColor: Int,
+    ): Person {
+        val bitmap = personAvatar(context, accentColor, participant.avatarUri)
+        return Person.Builder().setName(participant.name).setKey("workbench:${participant.id}")
+            .setIcon(IconCompat.createWithBitmap(bitmap)).build()
+    }
+
+    private fun personAvatar(context: Context, accentColor: Int, avatarUri: String = ""): Bitmap {
         val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor }
-        canvas.drawCircle(96f, 96f, 96f, background)
-        val drawable = ContextCompat.getDrawable(context, R.drawable.ic_person_avatar)
-            ?: throw IllegalStateException("The default person icon is unavailable.")
-        drawable.setBounds(0, 0, bitmap.width, bitmap.height)
-        drawable.draw(canvas)
+        canvas.drawColor(accentColor)
+        if (avatarUri.isBlank()) {
+            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_person_avatar)
+                ?: throw IllegalStateException("The default person icon is unavailable.")
+            drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+            drawable.draw(canvas)
+        } else {
+            val source = loadBitmap(context, avatarUri, "sender avatar")
+                ?: throw IOException("The selected sender avatar could not be decoded.")
+            val sourceRect = if (source.width > source.height) {
+                val left = (source.width - source.height) / 2
+                Rect(left, 0, left + source.height, source.height)
+            } else {
+                val top = (source.height - source.width) / 2
+                Rect(0, top, source.width, top + source.width)
+            }
+            canvas.drawBitmap(source, sourceRect, Rect(0, 0, bitmap.width, bitmap.height),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        }
         return bitmap
     }
 
