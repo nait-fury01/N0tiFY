@@ -142,8 +142,14 @@ object NotificationPoster {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val accentColor = DraftValidator.parseColor(a.accentColor) ?: 0xFFFFC934.toInt()
         val personBitmap = personAvatar(context, accentColor)
+        val largeIcon = if (d.style == NotificationStyle.MESSAGING) {
+            BitmapFactory.decodeResource(context.resources, R.drawable.ic_messaging_large_icon) ?: personBitmap
+        } else {
+            personBitmap
+        }
         val builder = NotificationCompat.Builder(context, d.channel.id)
             .setSmallIcon(icon)
+            .setLargeIcon(largeIcon)
             .setContentTitle(d.title)
             .setContentText(d.body)
             .setSubText(d.subtext.takeIf { it.isNotBlank() })
@@ -163,7 +169,6 @@ object NotificationPoster {
             .setDeleteIntent(deletePending)
             .setBadgeIconType(a.badgeIconType)
             .setAllowSystemGeneratedContextualActions(a.allowSystemGeneratedActions)
-        if (d.style != NotificationStyle.MESSAGING) builder.setLargeIcon(personBitmap)
         category(a.category)?.let(builder::setCategory)
         if (a.timeoutMillis.isNotBlank()) builder.setTimeoutAfter(a.timeoutMillis.toLong())
         if (a.chronometer) {
@@ -183,8 +188,8 @@ object NotificationPoster {
         if (a.publicTitle.isNotBlank() || a.publicBody.isNotBlank()) {
             val publicBuilder = NotificationCompat.Builder(context, d.channel.id)
                 .setSmallIcon(icon)
+                .setLargeIcon(largeIcon)
                 .setContentTitle(a.publicTitle).setContentText(a.publicBody)
-            if (d.style != NotificationStyle.MESSAGING) publicBuilder.setLargeIcon(personBitmap)
             category(a.category)?.let(publicBuilder::setCategory)
             builder.setPublicVersion(publicBuilder.build())
         }

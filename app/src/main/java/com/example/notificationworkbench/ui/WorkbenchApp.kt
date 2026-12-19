@@ -473,7 +473,7 @@ private fun ComposerPage(
             onDraft(draft.copy(appearance = draft.appearance.copy(smallIcon = it)))
         }
         validationErrors["smallIcon"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("The accent color fills the square default person avatar used by standard styles. Android usually places that notification-level large icon on the right. MessagingStyle attaches the avatar to each sender's Person entry; Android controls how those conversation avatars are shaped and placed.", style = MaterialTheme.typography.bodySmall)
+        Text("The accent color fills the default person avatar used by standard styles, where Android usually places the large icon on the right. MessagingStyle shows the app icon on the left and keeps participant avatars on their Person entries; Android controls the final shape and placement.", style = MaterialTheme.typography.bodySmall)
         TextInput("Accent color", draft.appearance.accentColor, { onDraft(draft.copy(appearance = draft.appearance.copy(accentColor = it))) }, error = validationErrors["accentColor"], help = "#RRGGBB or #AARRGGBB; the system may ignore or constrain colorization.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (color != null) Box(Modifier.size(28.dp).background(Color(color)))
